@@ -11,6 +11,20 @@ function Navbar() {
     const navigate = useNavigate();
     const location = useLocation();
     const navbarRef = useRef(null);
+    const menuRef = useRef(null);
+
+    // The Menu opens on hover/focus, so after picking an item it would stay
+    // open (the link keeps focus and the mouse is still over it). Hide it
+    // through Bootstrap and keep it hidden until the mouse leaves.
+    const closeMenu = () => {
+        const li = menuRef.current;
+        if (!li) return;
+        const menu = li.querySelector('.dropdown-menu');
+        const toggle = li.querySelector('[data-bs-toggle="dropdown"]');
+        if (menu && menu.classList.contains('show') && toggle) toggle.click();
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        li.classList.add('nav-force-closed');
+    };
 
     useEffect(() => {
         const userData = localStorage.getItem("user");
@@ -60,7 +74,12 @@ function Navbar() {
 
                 <div className="collapse navbar-collapse" id="navbarNav" ref={navbarRef}>
                     <ul className="navbar-nav ms-4">
-                        <li className="nav-item dropdown nav-hover">
+                        <li
+                            className="nav-item dropdown nav-hover"
+                            ref={menuRef}
+                            onClick={(e) => { if (e.target.closest('.dropdown-item')) closeMenu(); }}
+                            onMouseLeave={(e) => e.currentTarget.classList.remove('nav-force-closed')}
+                        >
                             <a
                                 className="nav-link dropdown-toggle"
                                 href="#"

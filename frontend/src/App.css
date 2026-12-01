@@ -33,6 +33,10 @@
 .nav-hover .dropdown-menu.show {
   display: block;
 }
+/* After picking an item, stay closed until the mouse leaves the menu */
+.nav-hover.nav-force-closed .dropdown-menu {
+  display: none !important;
+}
 
 .btn-primary{
   background-color:#055D47!important;
