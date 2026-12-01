@@ -1805,7 +1805,7 @@ app.get(['/api/attendance', '/api/attendance/'], authenticate, async (req, res) 
 
     const { user_id, start_date, end_date } = req.query;
     let query = `
-      SELECT a.*, u.first_name, u.last_name, u.id_number, u.company
+      SELECT a.*, u.first_name, u.last_name, u.id_number, u.company, u.timezone
       FROM attendance a
       JOIN users u ON u.id = a.user_id
       WHERE 1=1

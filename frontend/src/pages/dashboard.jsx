@@ -5,7 +5,7 @@ import Swal from 'sweetalert2';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement,LineElement,BarElement,ArcElement,Title,Tooltip,Legend } from 'chart.js';
 import API_BASE_URL from "../config";
-import { getCurrentDateTimeInTimezone, getCurrentDateInTimezone, formatDateString, parseDateInTimezone, formatNaiveTime, formatUTCDateTimeInTimezone } from '../utils/dateUtils';
+import { getCurrentDateTimeInTimezone, getCurrentDateInTimezone, formatDateString, parseDateInTimezone, formatNaiveTime, formatUTCDateTimeInTimezone, convertNaiveDateTime, DEFAULT_TIMEZONE } from '../utils/dateUtils';
 import AnalogClock from '../components/AnalogClock'
 import Announcement, { getAnnouncementVersion, getUpdatesForRole } from '../components/Announcement'
 import EmployeeTimelineModal from '../components/EmployeeTimelineModal'
@@ -114,7 +114,11 @@ const Home = () => {
             });
             if (res.ok) {
                 const data = await res.json();
-                setOnlineUsers(data.users || []);
+                // Clock-in is stamped in the employee's own timezone; show it
+                // in the viewer's timezone.
+                setOnlineUsers((data.users || []).map(u => u.attendance_clock_in
+                    ? { ...u, attendance_clock_in: convertNaiveDateTime(u.attendance_clock_in, u.timezone || DEFAULT_TIMEZONE) }
+                    : u));
                 setAllOnlineCount(data.all_online_count || 0);
                 setCompanyCounts(data.company_counts || {});
                 setAvailableCompanies(data.companies || []);

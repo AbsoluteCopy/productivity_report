@@ -12,7 +12,7 @@ import {
     Legend,
 } from "chart.js";
 import API_BASE_URL from "../config";
-import { parseNaiveDateTime, formatNaiveTime, formatNaiveDate } from "../utils/dateUtils";
+import { parseNaiveDateTime, formatNaiveTime, formatNaiveDate, convertNaiveDateTime, DEFAULT_TIMEZONE } from "../utils/dateUtils";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
@@ -65,7 +65,16 @@ export default function Attendance() {
         setLoading(true);
         try {
             const { data } = await axios.get(API_URL);
-            setRecords(data);
+            // Clock times are stamped in each employee's own timezone; show
+            // them in the viewer's timezone so management sees one clock.
+            setRecords(data.map(r => {
+                const from = r.timezone || DEFAULT_TIMEZONE;
+                return {
+                    ...r,
+                    clock_in: convertNaiveDateTime(r.clock_in, from),
+                    clock_out: r.clock_out ? convertNaiveDateTime(r.clock_out, from) : r.clock_out,
+                };
+            }));
         } catch (err) {
             Swal.fire({
                 icon: "error",

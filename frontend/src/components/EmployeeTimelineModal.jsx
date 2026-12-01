@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import API_BASE_URL from '../config';
-import { getCurrentDateInTimezone, formatNaiveTime } from '../utils/dateUtils';
+import { getCurrentDateInTimezone, formatNaiveTime, convertNaiveDateTime, DEFAULT_TIMEZONE } from '../utils/dateUtils';
 
 const EmployeeTimelineModal = ({ user, onClose }) => {
     const [date, setDate] = useState(getCurrentDateInTimezone());
@@ -25,8 +25,22 @@ const EmployeeTimelineModal = ({ user, onClose }) => {
                     if (b.time_added) return 1;
                     return 0;
                 });
-                setTasks(sortedTasks);
-                setAttendance(attendanceRes.data);
+                // Show everything in the viewer's timezone. Clock in/out is
+                // stamped in the employee's own timezone; task start/end is
+                // stamped in the app default (Alaska) for everyone.
+                setTasks(sortedTasks.map(t => ({
+                    ...t,
+                    time_added: t.time_added ? convertNaiveDateTime(t.time_added, DEFAULT_TIMEZONE) : t.time_added,
+                    time_finished: t.time_finished ? convertNaiveDateTime(t.time_finished, DEFAULT_TIMEZONE) : t.time_finished,
+                })));
+                setAttendance(attendanceRes.data.map(a => {
+                    const from = a.timezone || DEFAULT_TIMEZONE;
+                    return {
+                        ...a,
+                        clock_in: convertNaiveDateTime(a.clock_in, from),
+                        clock_out: a.clock_out ? convertNaiveDateTime(a.clock_out, from) : a.clock_out,
+                    };
+                }));
             } catch (err) {
                 console.error('Error fetching employee timeline:', err);
                 if (!cancelled) { setTasks([]); setAttendance([]); }

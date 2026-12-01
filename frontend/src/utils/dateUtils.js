@@ -259,6 +259,46 @@ export const formatNaiveDate = (dtString) => {
   return d.toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
 };
 
+// Offset (ms) of `timeZone` from UTC at instant `ts`.
+const tzOffsetMs = (ts, timeZone) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23',
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(new Date(ts)).map(x => [x.type, x.value])
+  );
+  const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return wall - Math.floor(ts / 1000) * 1000;
+};
+
+/**
+ * Re-express a naive MySQL DATETIME ("YYYY-MM-DD HH:MM:SS") that is a
+ * wall-clock value in `fromTz` as the wall-clock value in `toTz` (default: the
+ * logged-in viewer's timezone). Lets management see an employee's stamped
+ * times in their own timezone instead of the employee's. Returns the input
+ * unchanged when it can't be parsed or both timezones are the same.
+ */
+export const convertNaiveDateTime = (dtString, fromTz, toTz = getTimezone()) => {
+  const parts = parseNaiveDateTime(dtString);
+  if (!parts || !fromTz || !toTz || fromTz === toTz) return dtString;
+  try {
+    const wall = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+    let ts = wall - tzOffsetMs(wall, fromTz);
+    ts = wall - tzOffsetMs(ts, fromTz);
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: toTz, hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      }).formatToParts(new Date(ts)).map(x => [x.type, x.value])
+    );
+    return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
+  } catch {
+    return dtString;
+  }
+};
+
 /**
  * Format a MySQL DATETIME string that is genuinely stored in UTC (e.g.
  * `users.last_active_at`, set via plain `NOW()` on a server whose clock is
