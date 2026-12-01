@@ -6,6 +6,7 @@ import API_BASE_URL from "../config";
 import { getTimezone } from '../utils/dateUtils';
 
 const API_URL = `${API_BASE_URL}/task-categories/`;
+const GROUPS_URL = `${API_BASE_URL}/category-groups/`;
 
 const EMPTY_CATEGORY = {
     name: "",
@@ -13,6 +14,7 @@ const EMPTY_CATEGORY = {
     company: "",
     default_time: "",
     repeatable: 0,
+    group_id: "",
 };
 
 const customStyles = {
@@ -40,6 +42,67 @@ const ManageTaskCategory = () => {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [currentUser, setCurrentUser] = useState(null);
+    const [groups, setGroups] = useState([]);
+    const [groupFilter, setGroupFilter] = useState("all");
+    const [groupName, setGroupName] = useState("");
+    const [editingGroupId, setEditingGroupId] = useState(null);
+    const [groupSaving, setGroupSaving] = useState(false);
+
+    const authConfig = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } });
+    const groupNameById = (id) => groups.find(g => g.id === id)?.name || null;
+
+    const fetchGroups = useCallback(async () => {
+        try {
+            const { data } = await axios.get(GROUPS_URL, authConfig());
+            setGroups(data);
+        } catch (err) {
+            showError(err);
+        }
+    }, []);
+
+    const saveGroup = async () => {
+        const name = groupName.trim();
+        if (!name) {
+            Swal.fire({ icon: "warning", title: "Incomplete Form", text: "Group name is required." });
+            return;
+        }
+        setGroupSaving(true);
+        try {
+            if (editingGroupId) {
+                await axios.put(`${GROUPS_URL}${editingGroupId}/`, { name }, authConfig());
+            } else {
+                await axios.post(GROUPS_URL, { name }, authConfig());
+            }
+            setGroupName("");
+            setEditingGroupId(null);
+            await fetchGroups();
+        } catch (err) {
+            Swal.fire({ icon: "error", title: "Error", text: err.response?.data?.error || "Something went wrong." });
+        } finally {
+            setGroupSaving(false);
+        }
+    };
+
+    const deleteGroup = (group) => {
+        Swal.fire({
+            title: "Delete group?",
+            text: `"${group.name}" will be removed. Its categories are kept and become ungrouped.`,
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonColor: "#3085d6",
+            cancelButtonColor: "#d33",
+            confirmButtonText: "Yes, delete it!",
+        }).then(async (result) => {
+            if (!result.isConfirmed) return;
+            try {
+                await axios.delete(`${GROUPS_URL}${group.id}/`, authConfig());
+                if (groupFilter === String(group.id)) setGroupFilter("all");
+                await Promise.all([fetchGroups(), fetchCategories()]);
+            } catch (err) {
+                Swal.fire({ icon: "error", title: "Error", text: err.response?.data?.error || "Something went wrong." });
+            }
+        });
+    };
 
 
     const showError = (err) => {
@@ -88,6 +151,7 @@ const ManageTaskCategory = () => {
             setCurrentUser(user);
         }
         fetchCategories();
+        fetchGroups();
     }, []);
 
 
@@ -115,7 +179,8 @@ const ManageTaskCategory = () => {
             default_time: formData.default_time !== '' && formData.default_time !== null && formData.default_time !== undefined
                 ? parseInt(formData.default_time, 10)
                 : null,
-            repeatable: formData.repeatable ? 1 : 0
+            repeatable: formData.repeatable ? 1 : 0,
+            group_id: formData.group_id ? parseInt(formData.group_id, 10) : null,
         };
         
         // If HR or supervisor role, ensure company is set to their own company
@@ -189,6 +254,7 @@ const ManageTaskCategory = () => {
             company: category.company || "",
             default_time: category.default_time !== null && category.default_time !== undefined ? category.default_time : "",
             repeatable: category.repeatable ? 1 : 0,
+            group_id: category.group_id ? String(category.group_id) : "",
         });
     };
 
@@ -231,6 +297,12 @@ const ManageTaskCategory = () => {
             sortable: true,
             wrap: true,      // Allows text to wrap to multiple lines
             grow: 3,
+        },
+        {
+            name: "Group",
+            selector: row => groupNameById(row.group_id) || "Ungrouped",
+            sortable: true,
+            wrap: true,
         },
         {
             name: "Status",
@@ -295,27 +367,45 @@ const ManageTaskCategory = () => {
             <div className="card shadow">
                 <div className="card-header main-background text-white d-flex justify-content-between align-items-center">
                     <h3 className="mb-0">Task Category Management</h3>
-                    <button className="btn btn-success" data-bs-toggle="modal" data-bs-target="#categoryModal" onClick={() => {
-                        setEditingId(null);
-                        setFormData(EMPTY_CATEGORY);
-                    }}
-                    >
-                        <i className="bi bi-plus"></i> Add Category
-                    </button>
+                    <div className="d-flex gap-2">
+                        <button className="btn btn-light" data-bs-toggle="modal" data-bs-target="#groupModal" onClick={() => {
+                            setEditingGroupId(null);
+                            setGroupName("");
+                        }}
+                        >
+                            <i className="bi bi-collection"></i> Manage Groups
+                        </button>
+                        <button className="btn btn-success" data-bs-toggle="modal" data-bs-target="#categoryModal" onClick={() => {
+                            setEditingId(null);
+                            setFormData(EMPTY_CATEGORY);
+                        }}
+                        >
+                            <i className="bi bi-plus"></i> Add Category
+                        </button>
+                    </div>
                 </div>
 
                 <div className="card-body">
-                    <input type="text" className="form-control mb-3" placeholder="Search category or company..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
+                    <div className="d-flex gap-2 mb-3">
+                        <input type="text" className="form-control" placeholder="Search category or company..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                        />
+                        <select className="form-select" style={{ maxWidth: "220px" }} value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)} title="Filter by group">
+                            <option value="all">All groups</option>
+                            <option value="none">Ungrouped</option>
+                            {groups.map(g => <option key={g.id} value={String(g.id)}>{g.name}</option>)}
+                        </select>
+                    </div>
 
                     <DataTable
                         columns={columns}
                         data={categories.filter((category) => {
                             const term = search.toLowerCase();
-                            return category.name.toLowerCase().includes(term) ||
-                                (category.company || "").toLowerCase().includes(term);
+                            const matchesGroup = groupFilter === "all"
+                                || (groupFilter === "none" ? !category.group_id : String(category.group_id) === groupFilter);
+                            return matchesGroup && (category.name.toLowerCase().includes(term) ||
+                                (category.company || "").toLowerCase().includes(term));
                         })}
                         pagination
                         highlightOnHover
@@ -348,6 +438,16 @@ const ManageTaskCategory = () => {
                             <div className="mb-3">
                                 <label className="form-label fw-semibold small text-muted mb-1">Category Name *</label>
                                 <input className="form-control" name="name" placeholder="e.g. Commercial Auto Endorsement" value={formData.name} onChange={handleChange} required />
+                            </div>
+
+                            <div className="mb-3">
+                                <label className="form-label fw-semibold small text-muted mb-1">Group (Optional)</label>
+                                <select className="form-select" name="group_id" value={formData.group_id} onChange={handleChange}>
+                                    <option value="">Ungrouped</option>
+                                    {groups.filter(g => g.status === 'active' || String(g.id) === String(formData.group_id)).map(g => (
+                                        <option key={g.id} value={String(g.id)}>{g.name}</option>
+                                    ))}
+                                </select>
                             </div>
 
                             <div className="mb-3">
@@ -411,6 +511,63 @@ const ManageTaskCategory = () => {
                                         ? "Update"
                                         : "Create"}
                             </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div className="modal fade" id="groupModal" tabIndex="-1">
+                <div className="modal-dialog">
+                    <div className="modal-content">
+                        <div className="modal-header main-background text-white">
+                            <h5 className="modal-title">Manage Groups</h5>
+                            <button type="button" className="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div className="modal-body">
+                            <div className="input-group mb-3">
+                                <input
+                                    className="form-control"
+                                    placeholder="e.g. Accounting"
+                                    value={groupName}
+                                    onChange={(e) => setGroupName(e.target.value)}
+                                    onKeyDown={(e) => { if (e.key === "Enter") saveGroup(); }}
+                                />
+                                <button type="button" className="btn btn-primary" onClick={saveGroup} disabled={groupSaving}>
+                                    {editingGroupId ? "Update" : "Add"}
+                                </button>
+                                {editingGroupId && (
+                                    <button type="button" className="btn btn-outline-secondary" onClick={() => { setEditingGroupId(null); setGroupName(""); }}>
+                                        Cancel
+                                    </button>
+                                )}
+                            </div>
+                            {groups.length === 0 ? (
+                                <p className="text-muted mb-0">No groups yet.</p>
+                            ) : (
+                                <ul className="list-group">
+                                    {groups.map(g => (
+                                        <li key={g.id} className="list-group-item d-flex justify-content-between align-items-center">
+                                            <span>
+                                                {g.name}
+                                                <small className="text-muted ms-2">
+                                                    {categories.filter(c => c.group_id === g.id).length} categories
+                                                </small>
+                                            </span>
+                                            <span>
+                                                <button className="btn btn-primary btn-sm me-2" title="Rename group" onClick={() => { setEditingGroupId(g.id); setGroupName(g.name); }}>
+                                                    <i className="bi bi-pencil"></i>
+                                                </button>
+                                                <button className="btn btn-danger btn-sm" title="Delete group" onClick={() => deleteGroup(g)}>
+                                                    <i className="bi bi-trash"></i>
+                                                </button>
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                        <div className="modal-footer">
+                            <button className="btn btn-secondary" data-bs-dismiss="modal">Close</button>
                         </div>
                     </div>
                 </div>
