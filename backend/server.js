@@ -212,6 +212,34 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   }
 })();
 
+// Auto-migrate: category groups (e.g. "Accounting" containing Cash Receipts,
+// Agency Bill...). A group is an optional parent of task categories; existing
+// categories stay ungrouped (group_id NULL) until someone assigns one.
+(async () => {
+  try {
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS category_groups (
+        id INT NOT NULL AUTO_INCREMENT,
+        name VARCHAR(100) NOT NULL,
+        company VARCHAR(100) NULL DEFAULT NULL,
+        status VARCHAR(50) NOT NULL DEFAULT 'active',
+        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    );
+    const [cols] = await pool.query(
+      "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'task_categories' AND COLUMN_NAME = 'group_id'"
+    );
+    if (cols.length === 0) {
+      await pool.query("ALTER TABLE task_categories ADD COLUMN group_id INT NULL DEFAULT NULL");
+      console.log("Added column 'group_id' to task_categories table.");
+    }
+  } catch (err) {
+    console.error("Migration check error for category groups:", err);
+  }
+})();
+
 // Auto-migrate: Allow users to sign in with a username, email, or both
 (async () => {
   try {
@@ -1466,6 +1494,117 @@ app.get(['/api/users/:user_id/reports', '/api/users/:user_id/reports/'], authent
   }
 });
 
+// 10a. Category Groups (optional parents of task categories)
+// Returns null for "no group", the numeric id if it exists, or false if invalid.
+const resolveGroupId = async (value) => {
+  if (value === undefined || value === null || value === '') return null;
+  const id = parseInt(value, 10);
+  if (isNaN(id)) return false;
+  const [rows] = await pool.query('SELECT id FROM category_groups WHERE id = ?', [id]);
+  return rows.length ? id : false;
+};
+
+const canManageGroups = (role) => ['admin', 'hr', 'supervisor'].includes(role);
+const sameCompany = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+
+app.get(['/api/category-groups', '/api/category-groups/'], authenticate, async (req, res) => {
+  try {
+    let query = 'SELECT * FROM category_groups';
+    let params = [];
+    if (req.user.role !== 'admin' && req.user.company) {
+      query += ' WHERE company = ? OR company IS NULL OR company = ""';
+      params.push(req.user.company);
+    }
+    query += ' ORDER BY name ASC';
+    const [rows] = await pool.query(query, params);
+    return res.json(rows);
+  } catch (err) {
+    return res.status(500).json({ error: 'Error fetching category groups.' });
+  }
+});
+
+app.post(['/api/category-groups', '/api/category-groups/'], authenticate, async (req, res) => {
+  try {
+    if (!canManageGroups(req.user.role)) {
+      return res.status(403).json({ error: 'Only Admin, HR, or Supervisor can create category groups.' });
+    }
+    let { name, status, company } = req.body;
+    if (!name || !name.trim()) return res.status(400).json({ error: 'Group name is required.' });
+    if (['hr', 'supervisor'].includes(req.user.role)) company = req.user.company;
+
+    const [dupes] = await pool.query(
+      'SELECT id FROM category_groups WHERE LOWER(TRIM(name)) = ? AND COALESCE(LOWER(TRIM(company)), "") = ?',
+      [name.trim().toLowerCase(), (company || '').trim().toLowerCase()]
+    );
+    if (dupes.length) return res.status(400).json({ error: 'A group with this name already exists.' });
+
+    const [result] = await pool.query(
+      'INSERT INTO category_groups (name, status, company) VALUES (?, ?, ?)',
+      [name.trim(), status || 'active', company || null]
+    );
+    const [created] = await pool.query('SELECT * FROM category_groups WHERE id = ?', [result.insertId]);
+    return res.status(201).json(created[0]);
+  } catch (err) {
+    console.error('Error creating category group:', err);
+    return res.status(500).json({ error: 'Error creating category group: ' + (err.sqlMessage || err.message) });
+  }
+});
+
+app.put(['/api/category-groups/:id', '/api/category-groups/:id/'], authenticate, async (req, res) => {
+  try {
+    if (!canManageGroups(req.user.role)) {
+      return res.status(403).json({ error: 'Only Admin, HR, or Supervisor can edit category groups.' });
+    }
+    const [rows] = await pool.query('SELECT * FROM category_groups WHERE id = ?', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Category group not found.' });
+    const group = rows[0];
+    if (['hr', 'supervisor'].includes(req.user.role) && group.company && !sameCompany(group.company, req.user.company)) {
+      return res.status(403).json({ error: 'Cannot modify groups belonging to another company.' });
+    }
+
+    const { name, status, company } = req.body;
+    const updates = [];
+    const params = [];
+    if (name !== undefined) {
+      if (!name.trim()) return res.status(400).json({ error: 'Group name is required.' });
+      updates.push('name = ?'); params.push(name.trim());
+    }
+    if (status) { updates.push('status = ?'); params.push(status); }
+    if (req.user.role === 'admin' && company !== undefined) { updates.push('company = ?'); params.push(company || null); }
+    if (updates.length === 0) return res.json(group);
+
+    params.push(req.params.id);
+    await pool.query('UPDATE category_groups SET ' + updates.join(', ') + ' WHERE id = ?', params);
+    const [updated] = await pool.query('SELECT * FROM category_groups WHERE id = ?', [req.params.id]);
+    return res.json(updated[0]);
+  } catch (err) {
+    console.error('Error updating category group:', err);
+    return res.status(500).json({ error: 'Error updating category group: ' + (err.sqlMessage || err.message) });
+  }
+});
+
+// Deleting a group never deletes categories or reports: its categories just
+// become ungrouped.
+app.delete(['/api/category-groups/:id', '/api/category-groups/:id/'], authenticate, async (req, res) => {
+  try {
+    if (!canManageGroups(req.user.role)) {
+      return res.status(403).json({ error: 'Only Admin, HR, or Supervisor can delete category groups.' });
+    }
+    const [rows] = await pool.query('SELECT * FROM category_groups WHERE id = ?', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ error: 'Category group not found.' });
+    const group = rows[0];
+    if (['hr', 'supervisor'].includes(req.user.role) && group.company && !sameCompany(group.company, req.user.company)) {
+      return res.status(403).json({ error: 'Cannot delete groups belonging to another company.' });
+    }
+    await pool.query('UPDATE task_categories SET group_id = NULL WHERE group_id = ?', [req.params.id]);
+    await pool.query('DELETE FROM category_groups WHERE id = ?', [req.params.id]);
+    return res.status(204).send();
+  } catch (err) {
+    console.error('Error deleting category group:', err);
+    return res.status(500).json({ error: 'Error deleting category group: ' + (err.sqlMessage || err.message) });
+  }
+});
+
 // 10. Task Categories
 app.get(['/api/task-categories', '/api/task-categories/'], authenticate, async (req, res) => {
   try {
@@ -1488,16 +1627,19 @@ app.post(['/api/task-categories', '/api/task-categories/'], authenticate, async 
     if (!['admin', 'hr', 'supervisor'].includes(req.user.role)) {
       return res.status(403).json({ error: 'Only Admin, HR, or Supervisor can create task categories.' });
     }
-    let { name, status, company, default_time, repeatable } = req.body;
+    let { name, status, company, default_time, repeatable, group_id } = req.body;
     if (!name) return res.status(400).json({ error: 'Category name is required.' });
     if (['hr', 'supervisor'].includes(req.user.role)) company = req.user.company;
 
     let parsedDefaultTime = default_time !== undefined && default_time !== null && default_time !== '' ? parseInt(default_time, 10) : null;
     if (isNaN(parsedDefaultTime)) parsedDefaultTime = null;
 
+    const groupId = await resolveGroupId(group_id);
+    if (groupId === false) return res.status(400).json({ error: 'Selected group does not exist.' });
+
     const [result] = await pool.query(
-      'INSERT INTO task_categories (name, status, company, default_time, repeatable, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())',
-      [name.trim(), status || 'active', company || null, parsedDefaultTime, repeatable ? 1 : 0]
+      'INSERT INTO task_categories (name, status, company, default_time, repeatable, group_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NOW(), NOW())',
+      [name.trim(), status || 'active', company || null, parsedDefaultTime, repeatable ? 1 : 0, groupId]
     );
     const [created] = await pool.query('SELECT * FROM task_categories WHERE id = ?', [result.insertId]);
     return res.status(201).json(created[0]);
@@ -1520,9 +1662,15 @@ app.put(['/api/task-categories/:id', '/api/task-categories/:id/'], authenticate,
       return res.status(403).json({ error: 'Cannot modify categories belonging to another company.' });
     }
 
-    let { name, status, company, default_time, repeatable } = req.body;
+    let { name, status, company, default_time, repeatable, group_id } = req.body;
     let updates = [];
     let params = [];
+    if (group_id !== undefined) {
+      const groupId = await resolveGroupId(group_id);
+      if (groupId === false) return res.status(400).json({ error: 'Selected group does not exist.' });
+      updates.push('group_id = ?');
+      params.push(groupId);
+    }
     if (name) { updates.push('name = ?'); params.push(name.trim()); }
     if (status) { updates.push('status = ?'); params.push(status); }
     if (req.user.role === 'admin' && company !== undefined) { updates.push('company = ?'); params.push(company); }
