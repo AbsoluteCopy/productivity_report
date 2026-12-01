@@ -55,6 +55,9 @@ const Home = () => {
     const [insightsPeriod, setInsightsPeriod] = useState('30d');
     const [insightsEmployee, setInsightsEmployee] = useState('all');
     const [insightsTask, setInsightsTask] = useState('all');
+    const [insightsGroup, setInsightsGroup] = useState('all');
+    const [categoryGroups, setCategoryGroups] = useState([]);
+    const [categoryGroupByName, setCategoryGroupByName] = useState({});
     const [insightsCustomDate, setInsightsCustomDate] = useState(() => getCurrentDateInTimezone());
     const [allUsersLoading, setAllUsersLoading] = useState(true);
 
@@ -218,12 +221,33 @@ const Home = () => {
                 setRecentReports(sorted.slice(0, 3));
                 if (['admin', 'hr', 'supervisor', 'viewer'].includes(userRole)) {
                     setAllReports(sorted);
+                    fetchCategoryGroups(headers);
                 }
             }
         } catch (error) {
             console.error('Error fetching reports:', error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    // Reports only store the category name, so map name -> group id to let
+    // the analytics filter by group. Groups are optional; failure just hides
+    // the group filter.
+    const fetchCategoryGroups = async (headers) => {
+        try {
+            const [groupsRes, catsRes] = await Promise.all([
+                axios.get(`${API_BASE_URL}/category-groups/`, { headers }),
+                axios.get(`${API_BASE_URL}/task-categories/`, { headers }),
+            ]);
+            const byName = {};
+            (catsRes.data || []).forEach(c => {
+                if (c.group_id && c.name) byName[c.name.trim().toLowerCase()] = c.group_id;
+            });
+            setCategoryGroups((groupsRes.data || []).filter(g => g.status === 'active'));
+            setCategoryGroupByName(byName);
+        } catch (err) {
+            console.error('Error fetching category groups:', err);
         }
     };
 
@@ -348,10 +372,20 @@ const Home = () => {
     
     const canSeeLiveStatus = canSeeAnalytics && role !== 'viewer';
 
+    const reportGroupId = (r) => {
+        const label = (r.task_category || '').trim().toLowerCase();
+        return categoryGroupByName[label] ?? null;
+    };
+    const matchesInsightsGroup = (r) => {
+        if (insightsGroup === 'all') return true;
+        const gid = reportGroupId(r);
+        return insightsGroup === 'none' ? gid === null : String(gid) === insightsGroup;
+    };
+
     const insightsFilterOptions = useMemo(() => {
         const employees = new Set();
         const tasks = new Set();
-        allReports.forEach(r => {
+        allReports.filter(matchesInsightsGroup).forEach(r => {
             if (r.user_name) employees.add(r.user_name);
             const label = r.task_category === 'Others' && r.sub_category ? r.sub_category : r.task_category;
             if (label) tasks.add(label);
@@ -360,7 +394,7 @@ const Home = () => {
             employees: Array.from(employees).sort(),
             tasks: Array.from(tasks).sort(),
         };
-    }, [allReports]);
+    }, [allReports, insightsGroup, categoryGroupByName]);
 
     const teamInsights = useMemo(() => {
         if (!canSeeAnalytics || allReports.length === 0) return null;
@@ -380,6 +414,9 @@ const Home = () => {
                 cutoff.setDate(cutoff.getDate() - 30); // default: last 30 days ('month' / '30d')
             }
             inRange = allReports.filter(r => parseDateInTimezone(r.date) >= cutoff);
+        }
+        if (insightsGroup !== 'all') {
+            inRange = inRange.filter(matchesInsightsGroup);
         }
         if (insightsEmployee !== 'all') {
             inRange = inRange.filter(r => r.user_name === insightsEmployee);
@@ -435,7 +472,7 @@ const Home = () => {
         };
 
         return { topTasks, topContributors, workTypeBreakdown, dailyTrend, totalMinutes, totalTasks, reportCount: inRange.length };
-    }, [canSeeAnalytics, allReports, insightsPeriod, insightsEmployee, insightsTask, insightsCustomDate]);
+    }, [canSeeAnalytics, allReports, insightsPeriod, insightsEmployee, insightsTask, insightsGroup, categoryGroupByName, insightsCustomDate]);
 
     const recentReportsCard = (
         <div className="card shadow-sm h-100 border-0 rounded-4">
@@ -573,6 +610,21 @@ const Home = () => {
                         />
                     )}
 
+                    {categoryGroups.length > 0 && (
+                        <select
+                            className="form-select form-select-sm"
+                            style={{ width: 'auto', maxWidth: '180px' }}
+                            value={insightsGroup}
+                            onChange={(e) => { setInsightsGroup(e.target.value); setInsightsTask('all'); }}
+                        >
+                            <option value="all">All Groups</option>
+                            {categoryGroups.map(g => (
+                                <option key={g.id} value={String(g.id)}>{g.name}</option>
+                            ))}
+                            <option value="none">Ungrouped</option>
+                        </select>
+                    )}
+
                     <select
                         className="form-select form-select-sm"
                         style={{ width: 'auto', maxWidth: '180px' }}
@@ -598,11 +650,11 @@ const Home = () => {
                         ))}
                     </select>
 
-                    {(insightsEmployee !== 'all' || insightsTask !== 'all' || insightsPeriod !== '30d') && (
+                    {(insightsEmployee !== 'all' || insightsTask !== 'all' || insightsGroup !== 'all' || insightsPeriod !== '30d') && (
                         <button
                             type="button"
                             className="btn btn-sm btn-link text-muted text-decoration-none"
-                            onClick={() => { setInsightsPeriod('30d'); setInsightsEmployee('all'); setInsightsTask('all'); }}
+                            onClick={() => { setInsightsPeriod('30d'); setInsightsEmployee('all'); setInsightsTask('all'); setInsightsGroup('all'); }}
                         >
                             Reset
                         </button>
