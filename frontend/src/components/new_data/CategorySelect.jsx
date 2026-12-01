@@ -4,6 +4,7 @@ import { isDarkMode } from '../../utils/darkMode';
 const CategorySelect = ({ cat, taskCategories, onSelect }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [groupFilter, setGroupFilter] = useState('all');
     const dropdownRef = useRef(null);
 
     useEffect(() => {
@@ -20,9 +21,17 @@ const CategorySelect = ({ cat, taskCategories, onSelect }) => {
         ? (cat.sub_category || 'Others')
         : (cat.category || '');
 
-    const filteredCategories = taskCategories.filter(category =>
-        category.name.toLowerCase().includes(searchTerm.toLowerCase())
-    );
+    // Group filter chips: only shown when at least one category has a group.
+    const groupNames = [...new Set(taskCategories.map(c => c.group_name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const hasUngrouped = taskCategories.some(c => !c.group_name);
+    const showGroupFilter = groupNames.length > 0;
+    const activeGroupFilter = showGroupFilter ? groupFilter : 'all';
+
+    const filteredCategories = taskCategories.filter(category => {
+        const matchesGroup = activeGroupFilter === 'all'
+            || (activeGroupFilter === '__none__' ? !category.group_name : category.group_name === activeGroupFilter);
+        return matchesGroup && category.name.toLowerCase().includes(searchTerm.toLowerCase());
+    });
 
     const dark = isDarkMode();
 
@@ -72,6 +81,22 @@ const CategorySelect = ({ cat, taskCategories, onSelect }) => {
                         backgroundColor: dark ? '#1a2421' : '#ffffff'
                     }}
                 >
+                    {showGroupFilter && (
+                        <div className="d-flex flex-wrap gap-1 mb-2" onClick={(e) => e.stopPropagation()}>
+                            {[{ key: 'all', label: 'All' }, ...groupNames.map(n => ({ key: n, label: n })), ...(hasUngrouped ? [{ key: '__none__', label: 'Ungrouped' }] : [])].map(opt => (
+                                <button
+                                    key={opt.key}
+                                    type="button"
+                                    className={`btn btn-sm ${activeGroupFilter === opt.key ? 'btn-success' : 'btn-outline-secondary'}`}
+                                    style={{ fontSize: '0.75rem', padding: '0.1rem 0.5rem' }}
+                                    onClick={() => setGroupFilter(opt.key)}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
                     {taskCategories.length > 5 && (
                         <div className="mb-2">
                             <input
@@ -125,7 +150,7 @@ const CategorySelect = ({ cat, taskCategories, onSelect }) => {
                             );
                         })}
 
-                        {filteredCategories.length === 0 && searchTerm && (
+                        {filteredCategories.length === 0 && (searchTerm || activeGroupFilter !== 'all') && (
                             <div className="text-muted small px-3 py-2 text-center">
                                 No matching categories
                             </div>

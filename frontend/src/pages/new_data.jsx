@@ -548,7 +548,20 @@ const NewData = () => {
                     'Authorization': `Bearer ${localStorage.getItem('token')}`
                 }
             });
-            const allCategories = Array.isArray(categoriesRes.data) ? categoriesRes.data : [];
+            let allCategories = Array.isArray(categoriesRes.data) ? categoriesRes.data : [];
+
+            // Attach each category's group name so the category picker can
+            // filter by group. Groups are optional: if they can't be loaded
+            // the picker just shows all categories as before.
+            try {
+                const groupsRes = await axios.get(`${API_BASE_URL}/category-groups/`, {
+                    headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+                });
+                const groupNames = new Map((groupsRes.data || []).filter(g => g.status === 'active').map(g => [g.id, g.name]));
+                allCategories = allCategories.map(c => ({ ...c, group_name: groupNames.get(c.group_id) || null }));
+            } catch (groupErr) {
+                console.error('Could not load category groups:', groupErr);
+            }
 
             // If admin, hr, supervisor, or user has no specific task list assigned, allow all categories
             if (userData.role === 'admin' || userData.role === 'hr' || userData.role === 'supervisor' || userTaskList.length === 0) {
