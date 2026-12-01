@@ -412,18 +412,21 @@ const Home = () => {
             const label = r.task_category === 'Others' && r.sub_category ? r.sub_category : r.task_category;
             if (!label) return;
             const gid = reportGroupId(r);
-            if (!taskLabelsByGroup.has(gid)) taskLabelsByGroup.set(gid, new Set());
-            taskLabelsByGroup.get(gid).add(label);
+            if (!taskLabelsByGroup.has(gid)) taskLabelsByGroup.set(gid, new Map());
+            const counts = taskLabelsByGroup.get(gid);
+            counts.set(label, (counts.get(label) || 0) + (Number(r.number_of_tasks) || 1));
         });
+        const sortedEntries = (m) => Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
         const taskGroups = [];
         categoryGroups.forEach(g => {
             if (taskLabelsByGroup.has(g.id)) {
-                taskGroups.push({ key: String(g.id), name: g.name, tasks: Array.from(taskLabelsByGroup.get(g.id)).sort() });
+                taskGroups.push({ key: String(g.id), name: g.name, entries: sortedEntries(taskLabelsByGroup.get(g.id)) });
             }
         });
         if (taskLabelsByGroup.has(null)) {
-            taskGroups.push({ key: 'none', name: 'Ungrouped', tasks: Array.from(taskLabelsByGroup.get(null)).sort() });
+            taskGroups.push({ key: 'none', name: 'Ungrouped', entries: sortedEntries(taskLabelsByGroup.get(null)) });
         }
+        taskGroups.forEach(g => { g.tasks = g.entries.map(([label]) => label); });
         const tasks = Array.from(new Set(taskGroups.flatMap(g => g.tasks))).sort();
         return { employees: Array.from(employees).sort(), tasks, taskGroups };
     }, [allReports, insightsGroup, insightsPeriod, insightsCustomDate, categoryGroupByName, categoryGroups]);
@@ -663,6 +666,7 @@ const Home = () => {
                         ))}
                     </select>
 
+                    {insightsGroup === 'all' && (
                     <select
                         className="form-select form-select-sm text-truncate"
                         style={{ width: 'auto', maxWidth: '200px' }}
@@ -670,8 +674,8 @@ const Home = () => {
                         value={insightsTask}
                         onChange={(e) => setInsightsTask(e.target.value)}
                     >
-                        <option value="all">{insightsGroup === 'all' ? 'All Task Categories' : 'All Tasks in Group'}</option>
-                        {insightsGroup === 'all' && insightsFilterOptions.taskGroups.length > 1
+                        <option value="all">All Task Categories</option>
+                        {insightsFilterOptions.taskGroups.length > 1
                             ? insightsFilterOptions.taskGroups.map(g => (
                                 <optgroup key={g.key} label={g.name}>
                                     {g.tasks.map(task => (
@@ -683,6 +687,7 @@ const Home = () => {
                                 <option key={task} value={task}>{task}</option>
                             ))}
                     </select>
+                    )}
 
                     {(insightsEmployee !== 'all' || insightsTask !== 'all' || insightsGroup !== 'all' || insightsPeriod !== '30d') && (
                         <button
@@ -694,6 +699,45 @@ const Home = () => {
                         </button>
                     )}
                 </div>
+
+                {insightsGroup !== 'all' && (() => {
+                    const group = insightsFilterOptions.taskGroups[0];
+                    const groupLabel = insightsGroup === 'none'
+                        ? 'Ungrouped'
+                        : (categoryGroups.find(g => String(g.id) === insightsGroup)?.name || 'Group');
+                    return (
+                        <div className="border rounded px-3 py-2 mb-3 text-start">
+                            <div className="d-flex justify-content-between align-items-center">
+                                <span className="fw-bold" style={{ color: '#055d47' }}>{groupLabel}</span>
+                                {insightsTask !== 'all' && (
+                                    <button type="button" className="btn btn-sm btn-link text-muted text-decoration-none p-0" onClick={() => setInsightsTask('all')}>
+                                        Show all tasks
+                                    </button>
+                                )}
+                            </div>
+                            {!group || group.entries.length === 0 ? (
+                                <div className="text-muted small mt-1">No tasks in this group for this period.</div>
+                            ) : (
+                                <ul className="mb-0 mt-1 ps-4" style={{ maxHeight: '200px', overflowY: 'auto', fontSize: '0.88rem' }}>
+                                    {group.entries.map(([label, count]) => (
+                                        <li key={label} className="py-1">
+                                            <button
+                                                type="button"
+                                                className="btn btn-link p-0 text-start text-decoration-none"
+                                                style={{ fontSize: 'inherit', fontWeight: insightsTask === label ? 700 : 400, color: insightsTask === label ? '#055d47' : 'inherit' }}
+                                                onClick={() => setInsightsTask(insightsTask === label ? 'all' : label)}
+                                                title={insightsTask === label ? 'Click to show all tasks' : 'Click to filter to this task'}
+                                            >
+                                                {label}
+                                            </button>
+                                            <span className="text-muted ms-2">{count}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
+                    );
+                })()}
 
                 {!teamInsights ? (
                     <div className="text-center py-5">
