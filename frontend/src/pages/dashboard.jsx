@@ -382,39 +382,63 @@ const Home = () => {
         return insightsGroup === 'none' ? gid === null : String(gid) === insightsGroup;
     };
 
+    const filterByInsightsPeriod = (reports) => {
+        if (insightsPeriod === 'custom') {
+            return insightsCustomDate ? reports.filter(r => r.date === insightsCustomDate) : [];
+        }
+        const cutoff = new Date();
+        if (insightsPeriod === 'today') {
+            cutoff.setHours(0, 0, 0, 0);
+        } else if (insightsPeriod === 'week') {
+            cutoff.setDate(cutoff.getDate() - 7);
+        } else if (insightsPeriod === '90d') {
+            cutoff.setDate(cutoff.getDate() - 90);
+        } else {
+            cutoff.setDate(cutoff.getDate() - 30); // default: last 30 days ('month' / '30d')
+        }
+        return reports.filter(r => parseDateInTimezone(r.date) >= cutoff);
+    };
+
     const insightsFilterOptions = useMemo(() => {
         const employees = new Set();
-        const tasks = new Set();
         allReports.filter(matchesInsightsGroup).forEach(r => {
             if (r.user_name) employees.add(r.user_name);
-            const label = r.task_category === 'Others' && r.sub_category ? r.sub_category : r.task_category;
-            if (label) tasks.add(label);
         });
-        return {
-            employees: Array.from(employees).sort(),
-            tasks: Array.from(tasks).sort(),
-        };
-    }, [allReports, insightsGroup, categoryGroupByName]);
+
+        // Task options: only tasks that have reports in the chosen period (and
+        // group), organized by group so the list stays short and readable.
+        const taskLabelsByGroup = new Map();
+        filterByInsightsPeriod(allReports).filter(matchesInsightsGroup).forEach(r => {
+            const label = r.task_category === 'Others' && r.sub_category ? r.sub_category : r.task_category;
+            if (!label) return;
+            const gid = reportGroupId(r);
+            if (!taskLabelsByGroup.has(gid)) taskLabelsByGroup.set(gid, new Set());
+            taskLabelsByGroup.get(gid).add(label);
+        });
+        const taskGroups = [];
+        categoryGroups.forEach(g => {
+            if (taskLabelsByGroup.has(g.id)) {
+                taskGroups.push({ key: String(g.id), name: g.name, tasks: Array.from(taskLabelsByGroup.get(g.id)).sort() });
+            }
+        });
+        if (taskLabelsByGroup.has(null)) {
+            taskGroups.push({ key: 'none', name: 'Ungrouped', tasks: Array.from(taskLabelsByGroup.get(null)).sort() });
+        }
+        const tasks = Array.from(new Set(taskGroups.flatMap(g => g.tasks))).sort();
+        return { employees: Array.from(employees).sort(), tasks, taskGroups };
+    }, [allReports, insightsGroup, insightsPeriod, insightsCustomDate, categoryGroupByName, categoryGroups]);
+
+    // If the picked task no longer has activity in the chosen period/group, go back to "All".
+    useEffect(() => {
+        if (insightsTask !== 'all' && !insightsFilterOptions.tasks.includes(insightsTask)) {
+            setInsightsTask('all');
+        }
+    }, [insightsFilterOptions, insightsTask]);
 
     const teamInsights = useMemo(() => {
         if (!canSeeAnalytics || allReports.length === 0) return null;
 
-        let inRange;
-        if (insightsPeriod === 'custom') {
-            inRange = insightsCustomDate ? allReports.filter(r => r.date === insightsCustomDate) : [];
-        } else {
-            const cutoff = new Date();
-            if (insightsPeriod === 'today') {
-                cutoff.setHours(0, 0, 0, 0);
-            } else if (insightsPeriod === 'week') {
-                cutoff.setDate(cutoff.getDate() - 7);
-            } else if (insightsPeriod === '90d') {
-                cutoff.setDate(cutoff.getDate() - 90);
-            } else {
-                cutoff.setDate(cutoff.getDate() - 30); // default: last 30 days ('month' / '30d')
-            }
-            inRange = allReports.filter(r => parseDateInTimezone(r.date) >= cutoff);
-        }
+        let inRange = filterByInsightsPeriod(allReports);
         if (insightsGroup !== 'all') {
             inRange = inRange.filter(matchesInsightsGroup);
         }
@@ -461,7 +485,9 @@ const Home = () => {
             }
         });
 
-        const topTasks = Object.entries(taskCounts).sort((a, b) => b[1] - a[1]).slice(0, 8);
+        // With a group selected, list every task of that group; otherwise the top 8.
+        const sortedTasks = Object.entries(taskCounts).sort((a, b) => b[1] - a[1]);
+        const topTasks = insightsGroup === 'all' ? sortedTasks.slice(0, 8) : sortedTasks;
         const topContributors = Object.entries(contributorStats).sort((a, b) => b[1].minutes - a[1].minutes).slice(0, 8);
         const workTypeBreakdown = Object.entries(workTypeCounts).sort((a, b) => b[1] - a[1]);
 
@@ -644,10 +670,18 @@ const Home = () => {
                         value={insightsTask}
                         onChange={(e) => setInsightsTask(e.target.value)}
                     >
-                        <option value="all">All Task Categories</option>
-                        {insightsFilterOptions.tasks.map(task => (
-                            <option key={task} value={task}>{task}</option>
-                        ))}
+                        <option value="all">{insightsGroup === 'all' ? 'All Task Categories' : 'All Tasks in Group'}</option>
+                        {insightsGroup === 'all' && insightsFilterOptions.taskGroups.length > 1
+                            ? insightsFilterOptions.taskGroups.map(g => (
+                                <optgroup key={g.key} label={g.name}>
+                                    {g.tasks.map(task => (
+                                        <option key={`${g.key}-${task}`} value={task}>{task}</option>
+                                    ))}
+                                </optgroup>
+                            ))
+                            : insightsFilterOptions.tasks.map(task => (
+                                <option key={task} value={task}>{task}</option>
+                            ))}
                     </select>
 
                     {(insightsEmployee !== 'all' || insightsTask !== 'all' || insightsGroup !== 'all' || insightsPeriod !== '30d') && (
