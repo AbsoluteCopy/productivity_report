@@ -186,6 +186,32 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
   }
 })();
 
+// Auto-migrate: columns used by per-user timezone, dark mode, page access and
+// repeatable task categories. All nullable with no default, so existing rows
+// simply get NULL. Idempotent: only adds what's missing.
+(async () => {
+  try {
+    const wanted = [
+      { table: 'users', column: 'timezone', ddl: 'VARCHAR(50) NULL DEFAULT NULL' },
+      { table: 'users', column: 'access', ddl: 'INT NULL DEFAULT NULL' },
+      { table: 'users', column: 'dark_mode', ddl: 'INT NULL DEFAULT NULL' },
+      { table: 'task_categories', column: 'repeatable', ddl: 'INT NULL DEFAULT NULL' },
+    ];
+    for (const { table, column, ddl } of wanted) {
+      const [cols] = await pool.query(
+        "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+        [table, column]
+      );
+      if (cols.length === 0) {
+        await pool.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+        console.log(`Added column '${column}' to ${table} table.`);
+      }
+    }
+  } catch (err) {
+    console.error("Migration check error for timezone/access/dark_mode/repeatable:", err);
+  }
+})();
+
 // Auto-migrate: Allow users to sign in with a username, email, or both
 (async () => {
   try {
