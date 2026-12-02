@@ -686,21 +686,10 @@ app.get(['/api/users/online', '/api/users/online/'], authenticate, async (req, r
        WHERE u.last_active_at >= NOW() - INTERVAL 5 MINUTE OR a.id IS NOT NULL
        ORDER BY (a.id IS NOT NULL) DESC, u.last_active_at DESC`
     );
-    // Auto clock out anyone whose open attendance record is from a previous
-    // calendar date (in their own timezone), so stale sessions don't show
-    // as still clocked in.
-    await Promise.all(onlineRows.filter(u => u.attendance_clock_in).map(async u => {
-      const tz = userTimeZone(u);
-      const today = toMySQLDateTime(new Date(), tz).slice(0, 10);
-      const clockInDate = String(u.attendance_clock_in).slice(0, 10);
-      if (clockInDate === today) return;
-      await pool.query(
-        'UPDATE attendance SET clock_out = ? WHERE user_id = ? AND clock_out IS NULL',
-        [`${clockInDate} 23:59:59`, u.id]
-      ).catch(err => console.error('Auto clock-out error:', err));
-      u.attendance_clock_in = null;
-    }));
-
+    // Viewing Team Status never changes attendance data. A forgotten clock-in
+    // from a previous day stays visible (flagged as stale by the dashboard) so
+    // managers can see it; it is closed only when that employee next clocks
+    // in/out or opens the app (see autoClockOutStaleAttendance).
     onlineRows.forEach(u => {
       u.clocked_in = !!u.attendance_clock_in;
       const mins = u.minutes_since_active;
