@@ -311,7 +311,7 @@ const toMySQLDateTime = (value, timeZone = APP_TIMEZONE) => {
 };
 
 // Helper: If a user's open attendance record was clocked in on a different
-// calendar date (in their own timezone) than today, automatically clock them
+// calendar date (app/Alaska timezone) than today, automatically clock them
 // out at 23:59:59 of the clock-in date so sessions can't span midnight.
 // Returns true when a stale record was closed.
 // Pick a realistic clock-out for a forgotten clock-in so attendance hours are
@@ -344,8 +344,7 @@ const staleClockOutTime = async (userId, clockIn) => {
 
 const autoClockOutStaleAttendance = async (user) => {
   try {
-    const tz = userTimeZone(user);
-    const today = toMySQLDateTime(new Date(), tz).slice(0, 10);
+    const today = toMySQLDateTime(new Date(), APP_TIMEZONE).slice(0, 10);
     const [rows] = await pool.query(
       'SELECT id, clock_in FROM attendance WHERE user_id = ? AND clock_out IS NULL ORDER BY id DESC LIMIT 1',
       [user.id]
@@ -880,12 +879,12 @@ app.put(['/api/users/:id', '/api/users/:id/'], authenticate, async (req, res) =>
       updates.push('password = ?');
       params.push(hashed);
     }
-    // Timezone determines the wall-clock time stamped on clock-in/clock-out,
-    // so only admin/HR may change it — otherwise a user could temporarily set
-    // a timezone where it's still early, clock in, then switch back.
+    // The timezone is a display preference only: clock in/out and task times
+    // are always stored in the app timezone (Alaska). So anyone may set their
+    // own, and admin/HR may set it for others.
     if (timezone !== undefined) {
-      if (!isAdmin && !isHR) {
-        return res.status(403).json({ error: 'Only administrators and HR can change the timezone.', detail: 'Only administrators and HR can change the timezone.' });
+      if (!isAdmin && !isHR && !isSelf) {
+        return res.status(403).json({ error: 'You can only change your own timezone.', detail: 'You can only change your own timezone.' });
       }
       const tz = typeof timezone === 'string' ? timezone.trim() : '';
       if (tz) {
@@ -1821,7 +1820,7 @@ app.post(['/api/attendance/clock-in', '/api/attendance/clock-in/'], authenticate
     if (open.length > 0) {
       return res.status(400).json({ error: 'Already clocked in.' });
     }
-    const now = toMySQLDateTime(new Date(), userTimeZone(req.user));
+    const now = toMySQLDateTime(new Date(), APP_TIMEZONE);
     const [result] = await pool.query(
       'INSERT INTO attendance (user_id, clock_in) VALUES (?, ?)',
       [req.user.id, now]
@@ -1845,7 +1844,7 @@ app.post(['/api/attendance/clock-out', '/api/attendance/clock-out/'], authentica
     if (open.length === 0) {
       return res.status(400).json({ error: 'Not currently clocked in.' });
     }
-    const now = toMySQLDateTime(new Date(), userTimeZone(req.user));
+    const now = toMySQLDateTime(new Date(), APP_TIMEZONE);
     await pool.query('UPDATE attendance SET clock_out = ? WHERE id = ?', [now, open[0].id]);
     const [updated] = await pool.query('SELECT * FROM attendance WHERE id = ?', [open[0].id]);
     return res.json(updated[0]);
