@@ -314,6 +314,34 @@ const toMySQLDateTime = (value, timeZone = APP_TIMEZONE) => {
 // calendar date (in their own timezone) than today, automatically clock them
 // out at 23:59:59 of the clock-in date so sessions can't span midnight.
 // Returns true when a stale record was closed.
+// Pick a realistic clock-out for a forgotten clock-in so attendance hours are
+// not inflated: the last task the employee finished after clocking in that
+// day; if there is none, clock-in + 8 hours. Never later than 23:59:59 of the
+// clock-in date. Values are naive 'YYYY-MM-DD HH:MM:SS' wall-clock strings.
+const STALE_FALLBACK_HOURS = 8;
+const staleClockOutTime = async (userId, clockIn) => {
+  const clockInStr = String(clockIn);
+  const clockInDate = clockInStr.slice(0, 10);
+  const endOfDay = `${clockInDate} 23:59:59`;
+  const [reports] = await pool.query(
+    `SELECT time_finished FROM daily_reports
+     WHERE user_id = ? AND date = ? AND time_finished IS NOT NULL AND ${reportNotDeleted()}`,
+    [userId, clockInDate]
+  );
+  const finishes = reports
+    .map(r => String(r.time_finished))
+    .filter(t => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(t) && t > clockInStr && t <= endOfDay)
+    .sort();
+  if (finishes.length > 0) return finishes[finishes.length - 1];
+
+  const m = clockInStr.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+  if (!m) return endOfDay;
+  const plus = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] + STALE_FALLBACK_HOURS, +m[5], +m[6]));
+  const pad = (n) => String(n).padStart(2, '0');
+  const fallback = `${plus.getUTCFullYear()}-${pad(plus.getUTCMonth() + 1)}-${pad(plus.getUTCDate())} ${pad(plus.getUTCHours())}:${pad(plus.getUTCMinutes())}:${pad(plus.getUTCSeconds())}`;
+  return fallback < endOfDay ? fallback : endOfDay;
+};
+
 const autoClockOutStaleAttendance = async (user) => {
   try {
     const tz = userTimeZone(user);
@@ -325,9 +353,16 @@ const autoClockOutStaleAttendance = async (user) => {
     if (rows.length === 0) return false;
     const clockInDate = String(rows[0].clock_in).slice(0, 10);
     if (clockInDate === today) return false;
+    let closeAt;
+    try {
+      closeAt = await staleClockOutTime(user.id, rows[0].clock_in);
+    } catch (err) {
+      console.error('Stale clock-out time lookup failed, using end of day:', err);
+      closeAt = `${clockInDate} 23:59:59`;
+    }
     await pool.query(
       'UPDATE attendance SET clock_out = ? WHERE id = ? AND clock_out IS NULL',
-      [`${clockInDate} 23:59:59`, rows[0].id]
+      [closeAt, rows[0].id]
     );
     return true;
   } catch (err) {
