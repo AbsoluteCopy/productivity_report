@@ -1,6 +1,6 @@
 import { fmtClock, compareText } from '../../utils/timeUtils';
 
-const RunFinishedSummary = ({ run, onLogAnother }) => {
+const RunFinishedSummary = ({ run, onDone, onNewData }) => {
     const tExp = run.results.reduce((s, r) => s + (r.expectedSeconds || 0), 0);
     const tAct = run.results.filter(r => r.expectedSeconds > 0).reduce((s, r) => s + r.actualSeconds, 0);
     const overall = compareText(tAct, tExp);
@@ -33,10 +33,18 @@ const RunFinishedSummary = ({ run, onLogAnother }) => {
                         })}
                     </ul>
                     <div className={`text-center fs-5 fw-bold mb-3 ${overall.cls}`}>Overall: {overall.text}</div>
-                    <button className="btn btn-success w-100 fw-bold btn-brand-solid"
-                        onClick={onLogAnother}>
-                        Log Another Task
-                    </button>
+                    <div className="row">
+                        <div className="col-6">
+                            <button className="btn btn-success w-100 fw-bold btn-brand-solid" onClick={onDone}>
+                                Done
+                            </button>
+                        </div>
+                        <div className="col-6">
+                            <button className="btn btn-outline-success w-100 fw-bold" onClick={onNewData}>
+                                New Data
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

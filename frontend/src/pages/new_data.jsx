@@ -1574,7 +1574,8 @@ const NewData = () => {
             return (
                 <RunFinishedSummary
                     run={run}
-                    onLogAnother={() => { setRun(null); resetForm(); }}
+                    onDone={() => { setRun(null); resetForm(); navigate('/daily_report'); }}
+                    onNewData={() => { setRun(null); resetForm(); navigate('/new_data'); }}
                 />
             );
         }
