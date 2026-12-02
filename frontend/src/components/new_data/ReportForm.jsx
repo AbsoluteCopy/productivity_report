@@ -37,7 +37,7 @@ const ReportForm = ({
                     </label>
                     <input type="date" name="date" value={formData.date}
                         onChange={onFieldChange} required
-                        className="form-control" disabled={isEditMode}
+                        className="form-control" disabled={isEditMode || formData.work_type === "Working"}
                         max={formData.work_type === "Working" ? new Date().toISOString().split('T')[0] : undefined}
                         style={{ fontSize: '0.9rem' }}
                     />

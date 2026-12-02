@@ -147,6 +147,11 @@ const Home = () => {
         }
     }, [role]);
 
+    // Only genuinely active/away users (recent heartbeat) count as "online" -
+    // someone who closed their browser without clicking "Clock Out" still
+    // shows up in `onlineUsers` (their attendance row is still open) but with
+    // status 'offline'; they belong in the inactive list, flagged so an admin
+    // can spot the orphaned clock-in, not counted as if they were working.
     const activeOrAwayUsers = onlineUsers.filter(u => u.status !== 'offline');
     const staleClockedInById = useMemo(() => {
         const m = {};
