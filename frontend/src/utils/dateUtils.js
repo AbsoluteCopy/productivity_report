@@ -55,8 +55,8 @@ export const getTimezoneOptions = () => {
  * Get current date in the configured timezone as YYYY-MM-DD
  */
 export const getCurrentDateInTimezone = () => {
-  const now = new Date();
-  return formatDateInTimezone(now, 'YYYY-MM-DD');
+  // Record dates are always Alaska (app) dates, regardless of display timezone.
+  return new Date().toLocaleDateString('en-CA', { timeZone: DEFAULT_TIMEZONE });
 };
 
 /**

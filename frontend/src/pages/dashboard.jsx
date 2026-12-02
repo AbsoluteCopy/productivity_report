@@ -117,7 +117,7 @@ const Home = () => {
                 // Clock-in is stamped in the employee's own timezone; show it
                 // in the viewer's timezone.
                 setOnlineUsers((data.users || []).map(u => u.attendance_clock_in
-                    ? { ...u, attendance_clock_in: convertNaiveDateTime(u.attendance_clock_in, u.timezone || DEFAULT_TIMEZONE) }
+                    ? { ...u, attendance_clock_in: convertNaiveDateTime(u.attendance_clock_in, DEFAULT_TIMEZONE) }
                     : u));
                 setAllOnlineCount(data.all_online_count || 0);
                 setCompanyCounts(data.company_counts || {});
@@ -1022,13 +1022,13 @@ const Home = () => {
                                     {(attendance && !attendance.clock_out) && (
                                         <>
                                             <p className="text-muted mt-2 mb-0 fs-085">
-                                                Clocked in at {formatNaiveTime(attendance.clock_in)}
+                                                Clocked in at {formatNaiveTime(convertNaiveDateTime(attendance.clock_in, DEFAULT_TIMEZONE))}
                                             </p>
                                         </>
                                     )}
                                     {attendance?.clock_out && (
                                         <p className="text-muted mt-2 mb-0 fs-085">
-                                            Last clocked out at {formatNaiveTime(attendance.clock_out)}
+                                            Last clocked out at {formatNaiveTime(convertNaiveDateTime(attendance.clock_out, DEFAULT_TIMEZONE))}
                                         </p>
                                     )}
                                 </div>

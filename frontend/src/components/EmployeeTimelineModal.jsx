@@ -34,7 +34,7 @@ const EmployeeTimelineModal = ({ user, onClose }) => {
                     time_finished: t.time_finished ? convertNaiveDateTime(t.time_finished, DEFAULT_TIMEZONE) : t.time_finished,
                 })));
                 setAttendance(attendanceRes.data.map(a => {
-                    const from = a.timezone || DEFAULT_TIMEZONE;
+                    const from = DEFAULT_TIMEZONE;
                     return {
                         ...a,
                         clock_in: convertNaiveDateTime(a.clock_in, from),

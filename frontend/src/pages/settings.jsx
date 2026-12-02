@@ -14,7 +14,7 @@ const Settings = () => {
     const [fetching, setFetching] = useState(true);
 
     const timezoneOptions = useMemo(() => getTimezoneOptions(), []);
-    const canEditTimezone = user ? ['admin', 'hr'].includes(user.role) : false;
+    const canEditTimezone = !!user;
 
     useEffect(() => {
         const load = async () => {
@@ -228,7 +228,7 @@ const Settings = () => {
                                                     value={timezone}
                                                     onChange={(e) => setTimezone(e.target.value)}
                                                 >
-                                                    <option value="">Server default (no timezone set)</option>
+                                                    <option value="">Default (Alaska)</option>
                                                     {timezone && !timezoneOptions.includes(timezone) && (
                                                         <option value={timezone}>{timezone}</option>
                                                     )}
@@ -250,12 +250,12 @@ const Settings = () => {
                                                 className="form-control-plaintext border rounded px-3 py-2"
                                                 style={{ backgroundColor: 'var(--bs-tertiary-bg, #f8f9fa)' }}
                                             >
-                                                {timezone || 'Server default (no timezone set)'}
+                                                {timezone || 'Default (Alaska)'}
                                             </div>
                                         )}
                                         <div className="form-text">
                                             {canEditTimezone
-                                                ? 'Used for displaying dates and times in your reports.'
+                                                ? 'Display only. Records are always stored in Alaska time; this changes how times are shown to you.'
                                                 : 'Only administrators and HR can change the timezone.'}
                                         </div>
                                     </div>

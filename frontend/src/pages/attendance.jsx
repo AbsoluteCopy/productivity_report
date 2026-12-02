@@ -68,7 +68,7 @@ export default function Attendance() {
             // Clock times are stamped in each employee's own timezone; show
             // them in the viewer's timezone so management sees one clock.
             setRecords(data.map(r => {
-                const from = r.timezone || DEFAULT_TIMEZONE;
+                const from = DEFAULT_TIMEZONE;
                 return {
                     ...r,
                     clock_in: convertNaiveDateTime(r.clock_in, from),
