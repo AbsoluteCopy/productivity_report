@@ -581,7 +581,7 @@ const DailyReport = () => {
                 width: "160px",
             }
         );
-        return canSeeActualTime() ? baseColumns : baseColumns.filter(col => col.name !== "Actual Time");
+        return canSeeActualTime() ? baseColumns : baseColumns.filter(col => col.name !== "Actual Time" && col.name !== "Description");
     }, [getDisplayCategory, handleDeleteReport, handleEdit, handleResume, handleView, isAdminOrHR, isEmployee, isMoreThanOneMonthOld, isMoreThan24HoursOld, isRestrictedCategory, currentUser]);
 
     const customStyles = useMemo(() => {
@@ -973,7 +973,7 @@ const ReportDetailsModal = ({ report, onClose, isRestrictedCategory, }) => {
                     </div>
                 )}
                 {/* Description */}
-                {report.description && (
+                {canSeeActualTime() && report.description && (
                     <div className="card shadow-sm border-0 mt-3">
                         <div className="card-header bg-white">
                             <h6 className="mb-0 fw-bold"><i className="bi bi-chat-left-text me-2 text-primary"></i>Description</h6>

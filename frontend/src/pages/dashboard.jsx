@@ -5,6 +5,7 @@ import Swal from 'sweetalert2';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement,LineElement,BarElement,ArcElement,Title,Tooltip,Legend } from 'chart.js';
 import API_BASE_URL from "../config";
+import { canSeeActualTime } from '../config/features';
 import { getCurrentDateTimeInTimezone, getCurrentDateInTimezone, formatDateString, parseDateInTimezone, formatNaiveTime, formatUTCDateTimeInTimezone, convertNaiveDateTime, DEFAULT_TIMEZONE } from '../utils/dateUtils';
 import AnalogClock from '../components/AnalogClock'
 import Announcement, { getAnnouncementVersion, getUpdatesForRole } from '../components/Announcement'
@@ -498,9 +499,11 @@ const Home = () => {
                                     <span className="badge rounded-pill badge-gray">
                                         Suggested Time: <i className="bi bi-hourglass-split me-1"></i>{report.time_spent}m
                                     </span>
-                                    <span className="badge rounded-pill badge-gray">
-                                        Actual Time: <i className="bi bi-hourglass-split me-1"></i>{report.actual_time}m
-                                    </span>
+                                    {canSeeActualTime() && (
+                                        <span className="badge rounded-pill badge-gray">
+                                            Actual Time: <i className="bi bi-hourglass-split me-1"></i>{report.actual_time}m
+                                        </span>
+                                    )}
                                 </div>
                             </div>
                         ))}
