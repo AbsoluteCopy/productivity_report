@@ -460,7 +460,7 @@ const DailyReport = () => {
                 center: true,
             },
             {
-                name: "Suggested Time",
+                name: canSeeActualTime() ? "Suggested Time" : "Time Spent",
                 selector: (row) => {
                     if (isRestrictedCategory(row.task_category)) return "";
                     return row.time_spent > 0 ? row.time_spent : "";
@@ -920,7 +920,7 @@ const ReportDetailsModal = ({ report, onClose, isRestrictedCategory, }) => {
                                             <i className="bi bi-hourglass-split text-success fs-5"></i>
                                         </div>
                                         <h3 className="mb-0 text-success"> {report.time_spent} </h3>
-                                        <small className="text-muted"> Suggested Time </small>
+                                        <small className="text-muted"> {canSeeActualTime() ? "Suggested Time" : "Time Spent"} </small>
                                     </div>
                                 </div>
                             </div>
