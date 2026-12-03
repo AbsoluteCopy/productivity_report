@@ -497,7 +497,7 @@ const Home = () => {
                                         No. of Task: {report.number_of_tasks}
                                     </span>
                                     <span className="badge rounded-pill badge-gray">
-                                        {canSeeActualTime() ? 'Suggested Time' : 'Time Spent'}: <i className="bi bi-hourglass-split me-1"></i>{report.time_spent}m
+                                        {canSeeActualTime() ? 'Suggested Time' : 'Standard Time'}: <i className="bi bi-hourglass-split me-1"></i>{report.time_spent}m
                                     </span>
                                     {canSeeActualTime() && (
                                         <span className="badge rounded-pill badge-gray">

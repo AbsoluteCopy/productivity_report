@@ -1364,7 +1364,7 @@ const ViewReport = () => {
                                                 <th className='main-background text-white py-2'>Day</th>
                                                 <th className='main-background text-white py-2'>Task</th>
                                                 <th className='main-background text-white py-2'># of Task</th>
-                                                <th className='main-background text-white py-2'>Time Spent(mins)</th>
+                                                <th className='main-background text-white py-2'>{canSeeActualTime() ? 'Time Spent(mins)' : 'Standard Time(mins)'}</th>
                                                 {role !== 'viewer' && canSeeActualTime() && (
                                                     <th className='main-background text-white py-2'>Actual Time Spent(mins)</th>
                                                 )}
@@ -1612,7 +1612,7 @@ const ViewReport = () => {
                                             <div className="card shadow-sm border-0 rounded-4 h-100 card-offwhite">
                                                 <div className="card-body p-4">
                                                     <div className="d-flex justify-content-between align-items-center mb-3">
-                                                        <h6 className="fw-bold mb-0 text-ink">Time Spent by Category</h6>
+                                                        <h6 className="fw-bold mb-0 text-ink">{canSeeActualTime() ? 'Time Spent by Category' : 'Standard Time by Category'}</h6>
                                                         <span className="badge badge-soft-green">
                                                             {timeChartMinutes.reduce((a, b) => a + b, 0)} total mins
                                                         </span>
@@ -1632,7 +1632,7 @@ const ViewReport = () => {
                                         <tr>
                                             <th className='main-background text-white py-2'>List of Task</th>
                                             <th className='main-background text-white py-2'>Total # of Task Done</th>
-                                            <th className='main-background text-white py-2'>Total Time Spent (mins)</th>
+                                            <th className='main-background text-white py-2'>{canSeeActualTime() ? 'Total Time Spent (mins)' : 'Total Standard Time (mins)'}</th>
                                             {role !== 'viewer' && canSeeActualTime() && (
                                                 <th className='main-background text-white py-2'>Total Actual Time Spent (mins)</th>
                                             )}
