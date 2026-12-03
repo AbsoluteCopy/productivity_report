@@ -1,4 +1,5 @@
 import DailyTotalsCard from './DailyTotalsCard';
+import { REALTIME_TIMER_ENABLED } from '../../config/features';
 import TimeComparisonCard from './TimeComparisonCard';
 import CategoryCard from './CategoryCard';
 
@@ -159,7 +160,7 @@ const ReportForm = ({
                 </div>
             ) : (
                 <button type="submit" className="btn btn-success w-100 fw-bold py-2" style={{ fontSize: '0.95rem' }}>
-                    <i className="bi bi-play-circle me-1"></i> {formData.work_type && formData.work_type === 'Working' ? 'Start Task' : 'Save ' + formData.work_type}
+                    <i className="bi bi-play-circle me-1"></i> {formData.work_type && formData.work_type === 'Working' ? (REALTIME_TIMER_ENABLED ? 'Start Task' : 'Submit') : 'Save ' + formData.work_type}
                 </button>
             )}
         </form>

@@ -10,6 +10,7 @@ import ActiveRunView from '../components/new_data/ActiveRunView';
 import ReportForm from '../components/new_data/ReportForm';
 import CopyPreviousDayModal from '../components/new_data/CopyPreviousDayModal';
 import { isDarkMode } from '../utils/darkMode';
+import { REALTIME_TIMER_ENABLED } from '../config/features';
 
 const NewData = () => {
     const [searchParams] = useSearchParams();
@@ -1340,9 +1341,9 @@ const NewData = () => {
                     : 0,
                 work_type: 'Working',
                 sub_category: cat.sub_category,
-                actual_time: (cat.actualTime !== undefined && cat.actualTime !== null && cat.actualTime !== '' && !isNaN(Number(cat.actualTime)))
+                ...(REALTIME_TIMER_ENABLED ? { actual_time: (cat.actualTime !== undefined && cat.actualTime !== null && cat.actualTime !== '' && !isNaN(Number(cat.actualTime)))
                     ? Math.round(Number(cat.actualTime) * 60)
-                    : (cat.actualTime === '' ? null : undefined)
+                    : (cat.actualTime === '' ? null : undefined) } : {})
             }));
         if (reports.length === 0) {
             console.log(reports);
@@ -1370,7 +1371,7 @@ const NewData = () => {
             }
         }
 
-        if (!isEditMode) {
+        if (!isEditMode && REALTIME_TIMER_ENABLED) {
             const queue = reports.map(r => {
                 const isMeeting = r.task_category === 'Meeting';
                 const units = isMeeting ? Math.max(Number(r.meeting_count) || 1, 1) : r.number_of_tasks;
@@ -1387,11 +1388,15 @@ const NewData = () => {
         }
 
         try {
-            await axios.put(`${API_BASE_URL}/daily-reports/${editId}/`, reports[0]);
-            if (reports.length > 1) {
-                await Promise.all(reports.slice(1).map(report => axios.post(`${API_BASE_URL}/daily-reports/`, report)));
+            if (isEditMode) {
+                await axios.put(`${API_BASE_URL}/daily-reports/${editId}/`, reports[0]);
+                if (reports.length > 1) {
+                    await Promise.all(reports.slice(1).map(report => axios.post(`${API_BASE_URL}/daily-reports/`, report)));
+                }
+            } else {
+                await Promise.all(reports.map(report => axios.post(`${API_BASE_URL}/daily-reports/`, report)));
             }
-            await Swal.fire({ title: 'Success', text: 'Daily report updated successfully!', icon: 'success' });
+            await Swal.fire({ title: 'Success', text: isEditMode ? 'Daily report updated successfully!' : 'Daily report submitted successfully!', icon: 'success' });
             const fromPage = searchParams.get('from');
             navigate(fromPage === 'view_report' ? '/view_report' : '/daily_report');
         } catch (error) {
