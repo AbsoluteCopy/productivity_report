@@ -87,7 +87,7 @@ const Initial = () => {
                     </div>
                     <div className="stat-divider"></div>
                     <div className="stat-item">
-                        <div className="stat-value">Real-time</div>
+                        <div className="stat-value">Daily</div>
                         <div className="stat-label">Reports</div>
                     </div>
                 </div>

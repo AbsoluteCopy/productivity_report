@@ -31,8 +31,8 @@ export const updates = [
     },
     {
         id: 4,
-        title: 'Real-Time Tracking & 7.5-Hour Shift Targets',
-        description: 'Real-time actual time tracking is now integrated across Daily Reports, View Reports, Utilization Reports, and Excel exports. Daily work shift targets are also now aligned to 7.5 hrs (450 mins).',
+        title: '7.5-Hour Shift Targets',
+        description: 'Daily work shift targets are now aligned to 7.5 hrs (450 mins) across Daily Reports, View Reports, Utilization Reports, and Excel exports.',
         image: '/images/updates/team-insights.jpg',
         date: 'November 5, 2026'
         // no roles = everyone
