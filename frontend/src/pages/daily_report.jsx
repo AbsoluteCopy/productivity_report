@@ -8,6 +8,7 @@ import API_BASE_URL from "../config";
 import { getCurrentDateInTimezone, parseDateInTimezone, isMoreThanOneMonthOld as checkIsMoreThanOneMonthOld, isMoreThan24HoursOld as checkIsMoreThan24HoursOld } from '../utils/dateUtils';
 import EmployeeTimelineModal from '../components/EmployeeTimelineModal';
 import { isDarkMode } from '../utils/darkMode';
+import { canSeeActualTime } from '../config/features';
 
 const RESTRICTED_CATEGORIES = new Set(["Holiday", "PTO", "Company Event"]);
 const ADMIN_ROLES = new Set(["admin", "hr", "supervisor"]);
@@ -174,7 +175,7 @@ const DailyReport = () => {
                 // suggested/target time when it was recorded; only fall back to
                 // the suggested-time estimate for reports with no actual time
                 // (e.g. entries created without going through the task timer).
-                const actualMins = r.actual_time ? Math.round(Number(r.actual_time) / 60) : null;
+                const actualMins = r.actual_time && canSeeActualTime() ? Math.round(Number(r.actual_time) / 60) : null;
                 if (r.task_category === 'Meeting') {
                     const mCount = Number(r.meeting_count || r.number_of_tasks || 1);
                     const mTime = Number(r.time_spent || 0);
@@ -580,7 +581,7 @@ const DailyReport = () => {
                 width: "160px",
             }
         );
-        return baseColumns;
+        return canSeeActualTime() ? baseColumns : baseColumns.filter(col => col.name !== "Actual Time");
     }, [getDisplayCategory, handleDeleteReport, handleEdit, handleResume, handleView, isAdminOrHR, isEmployee, isMoreThanOneMonthOld, isMoreThan24HoursOld, isRestrictedCategory, currentUser]);
 
     const customStyles = useMemo(() => {
@@ -924,7 +925,7 @@ const ReportDetailsModal = ({ report, onClose, isRestrictedCategory, }) => {
                                 </div>
                             </div>
                         )}
-                        {Number(report.actual_time) > 0 && (
+                        {canSeeActualTime() && Number(report.actual_time) > 0 && (
                             <div className="col-md-3 col-6">
                                 <div className="card border-0 shadow-sm h-100">
                                     <div className="card-body text-center">

@@ -1,5 +1,5 @@
 import DailyTotalsCard from './DailyTotalsCard';
-import { REALTIME_TIMER_ENABLED } from '../../config/features';
+import { REALTIME_TIMER_ENABLED, canSeeActualTime } from '../../config/features';
 import TimeComparisonCard from './TimeComparisonCard';
 import CategoryCard from './CategoryCard';
 
@@ -95,7 +95,7 @@ const ReportForm = ({
                         editingUserName={editingUserName}
                         date={formData.date}
                     />
-                    {isEditMode && formData.work_type === 'Working' && categories[0] && (
+                    {isEditMode && canSeeActualTime() && formData.work_type === 'Working' && categories[0] && (
                         <TimeComparisonCard categories={categories} />
                     )}
                     {categories.map((cat, index) => (

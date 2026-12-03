@@ -1,5 +1,6 @@
 import CategorySelect from './CategorySelect';
 import { isDarkMode } from '../../utils/darkMode';
+import { canSeeActualTime } from '../../config/features';
 import { useState } from 'react';
 
 const PRESET_TIMES = ['15', '30', '45', '60', '90', '120'];
@@ -108,7 +109,7 @@ const CategoryCard = ({
                                 <i className="bi bi-clock me-1"></i>{totalCatEstMinutes}m
                             </span>
                         )}
-                        {isEditMode && catActualMinutes !== null && (
+                        {isEditMode && canSeeActualTime() && catActualMinutes !== null && (
                             <span
                                 className="badge rounded-pill"
                                 style={{

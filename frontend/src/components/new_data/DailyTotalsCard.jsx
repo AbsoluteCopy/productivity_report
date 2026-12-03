@@ -1,5 +1,6 @@
 
 import { isDarkMode } from '../../utils/darkMode';
+import { canSeeActualTime } from '../../config/features';
 
 const DailyTotalsCard = ({ dailyTotals, isEditMode, editingUserName, date }) => {
     const dark = isDarkMode();
@@ -106,8 +107,8 @@ const DailyTotalsCard = ({ dailyTotals, isEditMode, editingUserName, date }) => 
                         )}
                     </div>
 
-                    {/* Actual Hours Row */}
-                    <div className="d-flex align-items-center gap-2 flex-wrap">
+                    {/* Actual Hours Row (management only) */}
+                    {canSeeActualTime() && <div className="d-flex align-items-center gap-2 flex-wrap">
                         <span className="fw-bold text-green-dark" style={{ fontSize: '0.9rem' }}>
                             Actual:{' '}
                             {dailyTotals.actualMinutes > 0 ? (
@@ -124,7 +125,7 @@ const DailyTotalsCard = ({ dailyTotals, isEditMode, editingUserName, date }) => 
                                 {dailyTotals.actualPercent}%
                             </span>
                         )}
-                    </div>
+                    </div>}
                 </div>
 
                 {/* Right: Tasks Count */}
