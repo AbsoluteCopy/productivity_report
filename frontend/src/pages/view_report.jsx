@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { canSeeActualTime } from '../config/features';
 import { useNavigate } from 'react-router-dom';
 import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
@@ -800,7 +801,7 @@ const ViewReport = () => {
                     const timeSpent = Number(report.time_spent || 0);
                     const isMeeting = report.task_category === "Meeting";
 
-                    const actMins = report.actual_time && Number(report.actual_time) > 0 ? Number((Number(report.actual_time) / 60).toFixed(2)) : "";
+                    const actMins = canSeeActualTime() && report.actual_time && Number(report.actual_time) > 0 ? Number((Number(report.actual_time) / 60).toFixed(2)) : "";
                     r.getCell(1).value = dateLabel;
                     r.getCell(2).value = dayLabel;
                     r.getCell(3).value = getReportCategory(report);
@@ -811,7 +812,7 @@ const ViewReport = () => {
                     r.getCell(8).value = isMeeting
                         ? (Number(report.meeting_count || 0) * timeSpent || "")
                         : "";
-                    r.getCell(11).value = report.description || "";
+                    r.getCell(11).value = canSeeActualTime() ? (report.description || "") : "";
 
                     for (let c = 1; c <= 11; c++) {
                         const cell = r.getCell(c);
@@ -866,7 +867,7 @@ const ViewReport = () => {
                 r.getCell(1).value = summary.task;
                 r.getCell(2).value = summary.totalTasks || 0;
                 r.getCell(3).value = summary.totalTime || 0;
-                r.getCell(4).value = summary.totalActualTime || 0;
+                r.getCell(4).value = canSeeActualTime() ? (summary.totalActualTime || 0) : "";
 
                 [1, 2, 3, 4].forEach(c => {
                     const cell = r.getCell(c);
@@ -1317,6 +1318,7 @@ const ViewReport = () => {
                                 Items per Task
                             </button>
                         </li>
+                        {canSeeActualTime() && (
                         <li className="nav-item" role="presentation">
                             <button
                                 className="nav-link"
@@ -1329,6 +1331,7 @@ const ViewReport = () => {
                                 User Activity
                             </button>
                         </li>
+                        )}
                     </ul>
 
 
@@ -1362,12 +1365,12 @@ const ViewReport = () => {
                                                 <th className='main-background text-white py-2'>Task</th>
                                                 <th className='main-background text-white py-2'># of Task</th>
                                                 <th className='main-background text-white py-2'>Time Spent(mins)</th>
-                                                {role !== 'viewer' && (
+                                                {role !== 'viewer' && canSeeActualTime() && (
                                                     <th className='main-background text-white py-2'>Actual Time Spent(mins)</th>
                                                 )}
                                                 <th className='main-background text-white py-2'>Working Hours(mins)</th>
                                                 <th className='main-background text-white py-2'>Meeting Trainings(mins)</th>
-                                                <th className='main-background text-white py-2'>Description</th>
+                                                {canSeeActualTime() && <th className='main-background text-white py-2'>Description</th>}
                                                 {canEdit && (
                                                     <th className='main-background text-white py-2 text-center' style={{ width: '120px' }}>Action</th>
                                                 )}
@@ -1410,7 +1413,7 @@ const ViewReport = () => {
                                                                 </td>
                                                                 <td></td>
                                                                 <td></td>
-                                                                {role !== 'viewer' && <td></td>}
+                                                                {role !== 'viewer' && canSeeActualTime() && <td></td>}
                                                                 <td>
                                                                     <div>
                                                                         <span>{report.working_hours_total}</span>
@@ -1429,7 +1432,7 @@ const ViewReport = () => {
                                                                         )}
                                                                     </div>
                                                                 </td>
-                                                                <td></td>
+                                                                {canSeeActualTime() && <td></td>}
                                                                 {canEdit && <td></td>}
                                                             </tr>
                                                         );
@@ -1522,7 +1525,7 @@ const ViewReport = () => {
                                                             <td>{isLeave || report.number_of_tasks === 0 ? '' : report.number_of_tasks}</td>
 
                                                             <td>{isLeave || report.number_of_tasks === 0 ? '' : report.time_spent}</td>
-                                                            {role !== 'viewer' && (
+                                                            {role !== 'viewer' && canSeeActualTime() && (
                                                                 <td>{isLeave || report.number_of_tasks === 0 || report.number_of_tasks === '' ? '' : actualTime}</td>
                                                             )}
 
@@ -1534,7 +1537,7 @@ const ViewReport = () => {
                                                             </td>
 
                                                             <td>{isMeeting ? (Number(report.meeting_count || 0) * Number(report.time_spent || 0) || '') : (report.meeting_count || '')}</td>
-                                                            <td>{report.description || ''}</td>
+                                                            {canSeeActualTime() && <td>{report.description || ''}</td>}
                                                             {canEdit && (
                                                                 <td className="text-center align-middle">
                                                                     {report.id && !report.isWeekend ? (
@@ -1630,7 +1633,7 @@ const ViewReport = () => {
                                             <th className='main-background text-white py-2'>List of Task</th>
                                             <th className='main-background text-white py-2'>Total # of Task Done</th>
                                             <th className='main-background text-white py-2'>Total Time Spent (mins)</th>
-                                            {role !== 'viewer' && (
+                                            {role !== 'viewer' && canSeeActualTime() && (
                                                 <th className='main-background text-white py-2'>Total Actual Time Spent (mins)</th>
                                             )}
                                         </tr>
@@ -1643,7 +1646,7 @@ const ViewReport = () => {
                                                 <td>{item.task}</td>
                                                 <td>{item.totalTasks}</td>
                                                 <td>{item.totalTime}</td>
-                                                {role !== 'viewer' && <td>{item.totalActualTime}</td>}
+                                                {role !== 'viewer' && canSeeActualTime() && <td>{item.totalActualTime}</td>}
                                             </tr>
 
                                         ))}
@@ -1671,7 +1674,7 @@ const ViewReport = () => {
                                                     )
                                                 }
                                             </td>
-                                            {role !== 'viewer' && (
+                                            {role !== 'viewer' && canSeeActualTime() && (
                                                 <td>
                                                     {
                                                         Number(summaryReports.reduce(
